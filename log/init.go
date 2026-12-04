@@ -36,7 +36,6 @@ type config struct {
 	outputs    []io.Writer
 	hooks      []zerolog.Hook
 	timeFormat string
-	caller     bool
 }
 
 func defaultConfig() *config {
@@ -51,11 +50,7 @@ func newZerolog(cfg *config) zerolog.Logger {
 	zerolog.TimeFieldFormat = cfg.timeFormat
 	zerolog.CallerMarshalFunc = callerShortFunc
 
-	builder := zerolog.New(cfg.writer()).Level(cfg.level).With().Timestamp()
-	if cfg.caller {
-		builder = builder.Caller()
-	}
-	l := builder.Logger()
+	l := zerolog.New(cfg.writer()).Level(cfg.level).With().Timestamp().Logger()
 	// Hook 返回派生的 logger，必须在这里落成新的基准，否则挂不上。
 	if len(cfg.hooks) > 0 {
 		l = l.Hook(cfg.hooks...)

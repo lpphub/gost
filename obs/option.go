@@ -32,35 +32,3 @@ func WithResponseBody(maxLen int) GinOption {
 		cfg.maxBodyLen = maxLen
 	}
 }
-
-// ---- GORM ----
-
-type sqlOptions struct {
-	cfg   SQLConfig
-	trace bool
-}
-
-// SQLOption 配置 SQL 埋点。
-type SQLOption func(*sqlOptions)
-
-// WithSQLConfig 设定日志阈值与级别（默认只记慢查询与错误）。
-func WithSQLConfig(cfg SQLConfig) SQLOption { return func(o *sqlOptions) { o.cfg = cfg } }
-
-// WithSQLTrace 额外把每条 SQL 变成一个 span（会让 trace 体积明显变大，按需开）。
-func WithSQLTrace() SQLOption { return func(o *sqlOptions) { o.trace = true } }
-
-// ---- Redis ----
-
-type redisOptions struct {
-	cfg   RedisConfig
-	trace bool
-}
-
-// RedisOption 配置 Redis 埋点。
-type RedisOption func(*redisOptions)
-
-// WithRedisConfig 设定日志阈值与级别（默认只记慢命令与错误）。
-func WithRedisConfig(cfg RedisConfig) RedisOption { return func(o *redisOptions) { o.cfg = cfg } }
-
-// WithRedisTrace 额外给每条命令建 span。
-func WithRedisTrace() RedisOption { return func(o *redisOptions) { o.trace = true } }

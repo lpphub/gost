@@ -14,7 +14,7 @@ func TestShutdownWithoutInit(t *testing.T) {
 
 // Init 之后日志可用，重复 Shutdown 不 panic。
 func TestInitAndShutdown(t *testing.T) {
-	if err := Init(Config{Service: "gost-test", SpanID: true}); err != nil {
+	if err := Init(Config{Service: "gost-test"}); err != nil {
 		t.Fatalf("Init() error = %v", err)
 	}
 	ctx, span := Start(context.Background(), "op")

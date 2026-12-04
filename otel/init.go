@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	metricsdk "go.opentelemetry.io/otel/sdk/metric"
 	tracesdk "go.opentelemetry.io/otel/sdk/trace"
@@ -50,9 +49,7 @@ func Init(service string) error {
 	}
 
 	otel.SetTracerProvider(p.tracer)
-	if p.meter == nil {
-		otel.SetMeterProvider(noop.NewMeterProvider())
-	} else {
+	if p.meter != nil { // 不设时 otel 的全局 meter 本来就是 noop
 		otel.SetMeterProvider(p.meter)
 	}
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(

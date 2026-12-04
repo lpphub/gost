@@ -34,8 +34,8 @@ func TestSQLLoggerLogsSlowQueryWithTrace(t *testing.T) {
 	l.Trace(ctx, time.Now().Add(-time.Second), func() (string, int64) { return "select * from t", 1 }, nil)
 
 	line := buf.String()
-	if !strings.Contains(line, "slow query") {
-		t.Fatalf("want slow query log, got: %s", line)
+	if !strings.Contains(line, "sql slow") {
+		t.Fatalf("want slow sql log, got: %s", line)
 	}
 	if strings.Count(line, `"trace_id":`) != 1 {
 		t.Errorf("trace_id should appear once: %s", line)

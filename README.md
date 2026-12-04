@@ -50,7 +50,7 @@ if err := obs.Init(obs.Config{
     Service: "my-app",
     Level:   log.InfoLevel,
     Writers: []io.Writer{os.Stdout}, // 扩展点：控制台/文件/VictoriaLogs/FluentBit
-    SpanID:  true,                   // 日志里是否带 span_id
+    OmitSpanID: false,               // true 则日志不带 span_id
 }); err != nil {
     panic(err)
 }
@@ -58,7 +58,7 @@ defer func() { _ = obs.Shutdown(context.Background()) }() // 不调会丢最后�
 
 // 3. Gin：otelgin（开 span）+ access log，顺序由 obs 排好
 r := gin.New()
-r.Use(obs.Gin("my-app", obs.WithSkipPaths("/health", "/metrics"))...)
+r.Use(obs.Gin(obs.WithSkipPaths("/health", "/metrics"))...) // 服务名沿用 Init
 
 // 4. Recovery 放最内层：panic 时它写 500 并追加 c.Errors，外层 access log 才能记下这条错误
 r.Use(gin.CustomRecoveryWithWriter(os.Stderr, func(c *gin.Context, rec any) {
@@ -66,8 +66,9 @@ r.Use(gin.CustomRecoveryWithWriter(os.Stderr, func(c *gin.Context, rec any) {
 }))
 
 // 5. GORM / Redis：默认只记慢查询与错误；要每条语句一个 span 时加 Trace 选项
-db = obs.SQL(db, obs.WithSQLConfig(obs.SQLConfig{SlowThreshold: 200 * time.Millisecond}))
-rdb = obs.Redis(rdb)
+db = obs.SQL(db, obs.SQLConfig{SlowThreshold: 200 * time.Millisecond})   // 只记慢查询与错误
+rdb = obs.Redis(rdb, obs.RedisConfig{})                                   // 只记慢命令与错误
+// 想让每条语句/命令都进 trace：SQLConfig{Trace: true} / RedisConfig{Trace: true}
 
 // 6. 没有 HTTP 入口的执行（定时任务、后台协程、消息消费）用 obs.Start 起头
 ctx, span := obs.Start(ctx, "job.daily-report")
@@ -122,7 +123,7 @@ httpx.Respond(ctx, svc.Do(req))   // handler 唯一的错误出口
 
 ### panic 兜底
 
-沿用 gin 自带的 `Recovery`，只换掉它的 handler（见上面第 6 步），不额外写中间件：它本身不崩、请求 dump 里的 `Authorization` 也已脱敏，唯一缺口是 `defaultHandleRecovery` 只写状态码导致空 body。位置必须在 `GinRequestLog` 内层，否则被 panic 的请求在 zerolog 里完全没有记录。
+沿用 gin 自带的 `Recovery`，只换掉它的 handler（见上面第 4 步），不额外写中间件：它本身不崩、请求 dump 里的 `Authorization` 也已脱敏，唯一缺口是 `defaultHandleRecovery` 只写状态码导致空 body。位置必须在 access log 中间件（`obs.Gin` 的第二个）内层，否则被 panic 的请求在 zerolog 里完全没有记录。
 
 ## 自定义导出器（例如 gRPC）
 

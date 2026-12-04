@@ -44,10 +44,3 @@ func WithTimeFormat(format string) Option {
 		c.timeFormat = format
 	}
 }
-
-// WithCaller 在每条日志上附带调用点（短路径 + 行号）。
-func WithCaller(enabled bool) Option {
-	return func(c *config) {
-		c.caller = enabled
-	}
-}

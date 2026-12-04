@@ -20,7 +20,8 @@ type ginConfig struct {
 
 // Gin 返回 Gin 的埋点中间件：先 otelgin 开请求 span，再记一条 access log。
 // access log 里的 trace_id/span_id 由 TraceHook 从 ctx 补，这里只负责让 logger 携带 ctx。
-func Gin(service string, opts ...GinOption) []gin.HandlerFunc {
+// 服务名沿用 Init 里给的那个，不必每个路由再写一遍。
+func Gin(opts ...GinOption) []gin.HandlerFunc {
 	cfg := &ginConfig{skipPaths: make(map[string]struct{})}
 	for _, opt := range opts {
 		opt(cfg)
@@ -45,7 +46,7 @@ func requestLog(cfg *ginConfig) gin.HandlerFunc {
 		start := time.Now()
 		var ww *bodyCaptureWriter
 		if cfg.response {
-			ww = &bodyCaptureWriter{ResponseWriter: c.Writer, body: &bytes.Buffer{}}
+			ww = &bodyCaptureWriter{ResponseWriter: c.Writer, limit: cfg.maxBodyLen}
 			c.Writer = ww
 		}
 
@@ -70,7 +71,7 @@ func requestLog(cfg *ginConfig) gin.HandlerFunc {
 			ev = ev.Strs("error", msgs)
 		}
 		if ww != nil {
-			ev = ev.Str("response", truncate(ww.body.String(), cfg.maxBodyLen))
+			ev = ev.Str("response", ww.captured())
 		}
 		for _, fn := range cfg.fields {
 			for k, v := range fn(c) {
@@ -81,17 +82,37 @@ func requestLog(cfg *ginConfig) gin.HandlerFunc {
 	}
 }
 
+// bodyCaptureWriter 只缓存前 limit 个字节：日志本来也只取这么多，没必要把整个响应体留在内存里。
 type bodyCaptureWriter struct {
 	gin.ResponseWriter
-	body *bytes.Buffer
+	body  bytes.Buffer
+	limit int
 }
 
 func (w *bodyCaptureWriter) Write(b []byte) (int, error) {
-	w.body.Write(b)
+	w.capture(b)
 	return w.ResponseWriter.Write(b)
 }
 
 func (w *bodyCaptureWriter) WriteString(s string) (int, error) {
-	w.body.WriteString(s)
+	w.capture([]byte(s))
 	return w.ResponseWriter.WriteString(s)
+}
+
+func (w *bodyCaptureWriter) capture(b []byte) {
+	if w.limit <= 0 || w.body.Len() >= w.limit {
+		return
+	}
+	room := w.limit - w.body.Len()
+	if len(b) > room {
+		b = b[:room]
+	}
+	w.body.Write(b)
+}
+
+func (w *bodyCaptureWriter) captured() string {
+	if w.limit > 0 && w.body.Len() >= w.limit {
+		return w.body.String() + " ...[truncated]"
+	}
+	return w.body.String()
 }

@@ -29,7 +29,8 @@ func TestGinAccessLogCarriesTraceOnce(t *testing.T) {
 	})
 
 	r := gin.New()
-	r.Use(Gin("gost-test", WithSkipPaths("/health"))...)
+	service = "gost-test"
+	r.Use(Gin(WithSkipPaths("/health"))...)
 	r.GET("/ping", func(c *gin.Context) { c.String(http.StatusOK, "pong") })
 	r.GET("/health", func(c *gin.Context) { c.String(http.StatusOK, "ok") })
 

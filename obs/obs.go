@@ -15,12 +15,12 @@ import (
 type Config struct {
 	// Service 是 trace 里的服务名。
 	Service string
-	// Level 是日志级别；0（Debug）视作未设置，按 Info 处理。
-	Level zerolog.Level
+	// Level 是日志级别；nil 表示沿用 log 的默认（Info）。想开 Debug 就显式给指针。
+	Level *zerolog.Level
 	// Writers 是日志输出；为空时写 stdout。
 	Writers []io.Writer
-	// SpanID 控制日志是否输出 span_id（默认 true）。
-	SpanID bool
+	// OmitSpanID 关闭 span_id 输出（默认输出，便于在 tracing 后端定位到具体 span）。
+	OmitSpanID bool
 	// NoTrace 关闭 span 字段注入，只保留纯日志（排查「是不是 hook 引起的」时用）。
 	NoTrace bool
 }
@@ -30,23 +30,28 @@ type Config struct {
 // 边界（HTTP 中间件 / 定时任务入口）需要让 ctx 里的 logger 携带 ctx，
 // 调 Gin(...) 或 Start(...) 时已自动完成，业务代码无需关心。
 func Init(cfg Config) error {
-	level := cfg.Level
-	if level == zerolog.DebugLevel {
-		level = zerolog.InfoLevel
+	// 先装 trace：provider 起不来就整体失败，避免出现「日志已挂 hook、trace 却没有出口」的半初始化进程。
+	if err := otel.Init(cfg.Service); err != nil {
+		return err
 	}
+	service = cfg.Service
 
-	opts := make([]log.Option, 0, 3)
-	opts = append(opts, log.WithLevel(level))
+	opts := make([]log.Option, 0, 4)
+	if cfg.Level != nil {
+		opts = append(opts, log.WithLevel(*cfg.Level))
+	}
 	for _, w := range cfg.Writers {
 		opts = append(opts, log.WithWriter(w))
 	}
 	if !cfg.NoTrace {
-		opts = append(opts, log.WithHook(log.TraceHook{SpanID: cfg.SpanID}))
+		opts = append(opts, log.WithHook(log.TraceHook{SpanID: !cfg.OmitSpanID}))
 	}
 	log.Init(opts...)
-
-	return otel.Init(cfg.Service)
+	return nil
 }
+
+// service 是 Init 记下的服务名：Gin 默认沿用它，避免每个路由再写一遍。
+var service string
 
 // Shutdown 刷出未发送的 span/metric。进程退出前必须调用，否则最后一批 trace 会丢。
 func Shutdown(ctx context.Context) error {
