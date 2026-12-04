@@ -64,6 +64,13 @@ func Init(service string) error {
 	return nil
 }
 
+// MustInit 是 Init 的 panic 版本：配置错误属于启动期编码错误，早炸早发现。
+func MustInit(service string) {
+	if err := Init(service); err != nil {
+		panic("otel: init failed: " + err.Error())
+	}
+}
+
 // Shutdown 关闭 Init 安装的 provider，幂等，未 Init 时返回 nil。
 func Shutdown(ctx context.Context) error {
 	p := installed

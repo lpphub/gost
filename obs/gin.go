@@ -18,35 +18,6 @@ type ginConfig struct {
 	maxBodyLen int
 }
 
-// GinOption 配置请求日志。
-type GinOption func(*ginConfig)
-
-// WithSkipPaths 跳过指定路由的请求日志（健康检查、metrics 等）。
-func WithSkipPaths(paths ...string) GinOption {
-	return func(cfg *ginConfig) {
-		for _, p := range paths {
-			if p != "" {
-				cfg.skipPaths[p] = struct{}{}
-			}
-		}
-	}
-}
-
-// WithAccessFields 追加请求日志字段（如 user_id / tenant）。
-func WithAccessFields(fn func(c *gin.Context) map[string]any) GinOption {
-	return func(cfg *ginConfig) {
-		cfg.fields = append(cfg.fields, fn)
-	}
-}
-
-// WithResponseBody 把响应体带进日志（按 maxLen 截断）。
-func WithResponseBody(maxLen int) GinOption {
-	return func(cfg *ginConfig) {
-		cfg.response = true
-		cfg.maxBodyLen = maxLen
-	}
-}
-
 // Gin 返回 Gin 的埋点中间件：先 otelgin 开请求 span，再记一条 access log。
 // access log 里的 trace_id/span_id 由 TraceHook 从 ctx 补，这里只负责让 logger 携带 ctx。
 func Gin(service string, opts ...GinOption) []gin.HandlerFunc {

@@ -138,20 +138,6 @@ func (l *RedisLogger) buildPipelineCmd(cmds []redis.Cmder) string {
 	return truncate(sb.String(), l.cfg.CmdMaxLen)
 }
 
-type redisOptions struct {
-	cfg   RedisConfig
-	trace bool
-}
-
-// RedisOption 配置 Redis 埋点。
-type RedisOption func(*redisOptions)
-
-// WithRedisConfig 设定日志阈值与级别（默认只记慢命令与错误）。
-func WithRedisConfig(cfg RedisConfig) RedisOption { return func(o *redisOptions) { o.cfg = cfg } }
-
-// WithRedisTrace 额外给每条命令建 span。
-func WithRedisTrace() RedisOption { return func(o *redisOptions) { o.trace = true } }
-
 // Redis 给 go-redis 接上日志（默认）与可选追踪。
 func Redis(client *redis.Client, opts ...RedisOption) *redis.Client {
 	o := redisOptions{cfg: RedisConfig{Level: zerolog.WarnLevel}}

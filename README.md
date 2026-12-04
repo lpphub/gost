@@ -9,19 +9,21 @@ Go 微服务工具包。
 | 模块 | 说明 |
 | ------ | ------ |
 | `config` | 配置管理（基于 viper，支持环境变量覆盖） |
-| `log` | 结构化日志（基于 zerolog，日志 sink 通过 WithWriter 可插拔，支持 trace 注入） |
+| `log` | 结构化日志（基于 zerolog；sink 可插拔，trace 字段由 `TraceHook` 按当前 span 逐行注入） |
 | `otel` | OpenTelemetry 初始化（默认只本地录制 span 以支持日志 trace_id；配了 OTLP 地址才开始导出，导出器/地址/协议/采样全走标准环境变量，gRPC 等导出器用 `RegisterTraceExporter`/`RegisterMetricReader` 注册） |
 | `errs` | 业务错误（错误码 + 对外文案 + 状态码 + 只进日志的原因链） |
 | `httpx` | HTTP 工具（Gin JSON 响应封装、pprof） |
 | `jwt` | JWT 鉴权（HS256，access/refresh 双令牌） |
 | `dbx` | 数据库工具（泛型仓库、基于 context 的事务管理） |
 
-### 框架集成
+### 可观测性
 
 | 模块 | 说明 |
 | ------ | ------ |
-| `contrib/log` | 日志集成（Gin 中间件、GORM Logger、Redis Hook） |
-| `contrib/obs` | 可观测性集成（Gin 中间件组合、GORM/Redis 追踪埋点） |
+| `obs` | 日志 + 追踪的统一装配口：`Init`/`Shutdown`、任务入口 `Start`、以及 Gin / GORM / Redis 的埋点 |
+
+`obs` 把 `log` 与 `otel` 装在一起：日志挂 `log.TraceHook`，边界（HTTP 中间件、定时任务）调用一次后，
+作用域内每一行 `log.Ctx(ctx)` 都自动带上当前 span 的 `trace_id` / `span_id`。
 
 ## 使用
 
@@ -32,61 +34,59 @@ import (
     "context"
     "os"
 
+    "github.com/gin-gonic/gin"
     "github.com/lpphub/gost/config"
-    "github.com/lpphub/gost/log"
-    "github.com/lpphub/gost/otel"
-    "github.com/lpphub/gost/dbx"
-    "github.com/lpphub/gost/httpx"
     "github.com/lpphub/gost/errs"
-
-    contriblog "github.com/lpphub/gost/contrib/log"
-    "github.com/lpphub/gost/contrib/obs"
+    "github.com/lpphub/gost/httpx"
+    "github.com/lpphub/gost/obs"
 )
 
 // 1. 加载配置（最前置）
 cfg, _ := config.LoadFile[AppConfig]("./config.yml")
 
-// 2. 初始化日志（紧随配置，确保后续组件日志可输出）
-log.Init(
-    log.WithLevel(log.DebugLevel),
-    log.WithWriter(os.Stdout), // 扩展点：任意 io.Writer——控制台/文件/VictoriaLogs/FluentBit
-)
-
-// 3. 初始化 OpenTelemetry（导出/采样全走标准环境变量；什么都不配时只录制、不导出）
-if err := otel.Init("my-app"); err != nil {
+// 2. 一次装齐日志 + 追踪：日志挂 TraceHook，trace 建进程级 provider
+//    （导出/采样全走标准 OTEL_* 环境变量；什么都不配时只录制、不导出）
+if err := obs.Init(obs.Config{
+    Service: "my-app",
+    Level:   log.InfoLevel,
+    Writers: []io.Writer{os.Stdout}, // 扩展点：控制台/文件/VictoriaLogs/FluentBit
+    SpanID:  true,                   // 日志里是否带 span_id
+}); err != nil {
     panic(err)
 }
-defer func() { _ = otel.Shutdown(context.Background()) }()
+defer func() { _ = obs.Shutdown(context.Background()) }() // 不调会丢最后一批 span
 
-// 4. 创建 Gin 引擎，按「外 → 内」注册中间件
+// 3. Gin：otelgin（开 span）+ access log，顺序由 obs 排好
 r := gin.New()
-r.Use(gin.Logger()) // 可选；确认 GinRequestLog 已记错误后可去掉，避免同一条错误打两遍
+r.Use(obs.Gin("my-app", obs.WithSkipPaths("/health", "/metrics"))...)
 
-// 5. 追踪 + 请求日志（obs 负责顺序：先注入 span，日志才能读到 trace）
-r.Use(obs.GinObs("my-app",
-    contriblog.WithSkipPaths("/health", "/metrics"),
-)...)
-
-// 6. Recovery 放最内层：panic 时它写 500 并追加一条 c.Errors，
-//    外层 GinRequestLog 的 c.Next() 才能正常返回并记下这条错误
+// 4. Recovery 放最内层：panic 时它写 500 并追加 c.Errors，外层 access log 才能记下这条错误
 r.Use(gin.CustomRecoveryWithWriter(os.Stderr, func(c *gin.Context, rec any) {
     httpx.Fail(c, errs.ErrUnclassified.Wrapf("panic: %v", rec))
 }))
 
-// 7. GORM：日志 + 追踪
-db.Logger = contriblog.NewGORMLogger(contriblog.GORMLogCfg{})
-db = obs.DB(db)
-
-// 8. Redis：日志 hook + 追踪 hook
-rdb.AddHook(contriblog.NewRedisLogger(contriblog.RedisLogCfg{}))
+// 5. GORM / Redis：默认只记慢查询与错误；要每条语句一个 span 时加 Trace 选项
+db = obs.SQL(db, obs.WithSQLConfig(obs.SQLConfig{SlowThreshold: 200 * time.Millisecond}))
 rdb = obs.Redis(rdb)
 
-// 9. 启动
+// 6. 没有 HTTP 入口的执行（定时任务、后台协程、消息消费）用 obs.Start 起头
+ctx, span := obs.Start(ctx, "job.daily-report")
+defer span.End()
+log.Ctx(ctx).Info().Msg("start") // 这行自动带 trace_id / span_id
+
+// 7. 启动
 httpx.StartPprof(httpx.WithPprofPort(6060))
 r.Run(":8080")
 ```
 
-中间件顺序是硬约束，共三条：`GinRequestLog` 从请求 ctx 里读 span，所以 `otelgin` 必须先跑（`obs.GinObs` 已把这两个排好）；`GinRequestLog` 是在 `c.Next()` 之后写日志且没有 `defer`，所以 Recovery 必须在它**内层**，否则被 panic 的请求一条请求日志都不会有。GORM/Redis 侧的日志与追踪互不依赖，先后随意——它们日志里的 `trace_id` 来自 HTTP 请求 ctx 的透传。
+**trace 是怎么串起来的**：`log.TraceHook` 在每条日志产出时，从 Event 携带的 ctx 里取当前 span
+（`zerolog.Context.Ctx` + `Event.GetCtx`）并追加 `trace_id`/`span_id`。所以
+
+- 一行只写一次，嵌套多少层 span 都不会出现两组 `trace_id`；
+- 拿到的永远是**当前（最内层）** span，不是某个祖先；
+- 不往 logger 字段里塞东西，`Bind` 之前 logger 上的字段（user_id 等）全部保留。
+
+边界处（`obs.Gin` / `obs.Start`）已经替你调过 `log.Bind(ctx)`；业务代码只需要 `log.Ctx(ctx)`。
 
 ## 错误处理
 

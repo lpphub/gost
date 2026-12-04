@@ -114,20 +114,6 @@ func (l *SQLLogger) event(ctx context.Context, level zerolog.Level) *zerolog.Eve
 	return withCaller(ev, l.cfg.CallerSkip)
 }
 
-type sqlOptions struct {
-	cfg   SQLConfig
-	trace bool
-}
-
-// SQLOption 配置 SQL 埋点。
-type SQLOption func(*sqlOptions)
-
-// WithSQLConfig 设定日志阈值与级别（默认只记慢查询与错误）。
-func WithSQLConfig(cfg SQLConfig) SQLOption { return func(o *sqlOptions) { o.cfg = cfg } }
-
-// WithSQLTrace 额外把每条 SQL 变成一个 span（会让 trace 体积明显变大，按需开）。
-func WithSQLTrace() SQLOption { return func(o *sqlOptions) { o.trace = true } }
-
 // SQL 给 GORM 接上日志（默认）与可选追踪。默认日志级别是 warn：
 // 只记慢查询与错误，避免每条 SQL 都刷一行。
 func SQL(db *gorm.DB, opts ...SQLOption) *gorm.DB {
