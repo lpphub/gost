@@ -28,7 +28,7 @@ func defaultOptions() *options {
 	return &options{
 		level:      zerolog.InfoLevel,
 		outputs:    []io.Writer{os.Stdout},
-		timeFormat: "2006-01-02 15:04:05.000Z07:00",
+		timeFormat: "2006-01-02 15:04:05.000",
 		durUnit:    time.Millisecond,
 		durFormat:  zerolog.DurationFormatInt,
 	}
@@ -83,7 +83,7 @@ func WithDurationFormat(format string) Option {
 	}
 }
 
-// WithTimeFormat 设置时间字段格式（默认 "2006-01-02 15:04:05.000Z07:00"）。
+// WithTimeFormat 设置时间字段格式（默认 "2006-01-02 15:04:05.000"，不带时区）。
 func WithTimeFormat(format string) Option {
 	return func(o *options) {
 		o.timeFormat = format
