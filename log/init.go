@@ -32,6 +32,9 @@ func L() *zerolog.Logger {
 func newZerolog(o *options) zerolog.Logger {
 	zerolog.TimeFieldFormat = o.timeFormat
 	zerolog.CallerMarshalFunc = callerShortFunc
+	// Dur 字段默认输出整数毫秒（zerolog 默认是带小数的毫秒，和 latency_ms/cost_ms 不齐）。
+	zerolog.DurationFieldUnit = o.durUnit
+	zerolog.DurationFieldFormat = o.durFormat
 
 	l := zerolog.New(o.writer()).Level(o.level).With().Timestamp().Logger()
 	// Hook 返回派生的 logger，必须在这里落成新的基准，否则挂不上。

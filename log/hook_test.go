@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -144,4 +145,28 @@ func assertFieldCount(t *testing.T, line, key string, want int) {
 	if got := strings.Count(line, `"`+key+`":`); got != want {
 		t.Errorf("%s appears %d times, want %d: %s", key, got, want, line)
 	}
+}
+
+// Dur 默认输出整数毫秒（3.546s → 3546），与 latency_ms / cost_ms 同构。
+func TestDurDefaultsToIntegerMilliseconds(t *testing.T) {
+	var buf bytes.Buffer
+	Init(WithWriter(&buf))
+
+	Ctx(context.Background()).Info().Dur("elapsed", 3546*time.Millisecond+392*time.Microsecond).Msg("done")
+
+	line := lastLine(t, &buf)
+	assertFieldCount(t, line, "elapsed", 1)
+	if got := fieldNumber(t, line, "elapsed"); got != 3546 {
+		t.Errorf("elapsed = %v, want 3546 (integer ms)", got)
+	}
+}
+
+func fieldNumber(t *testing.T, line, key string) float64 {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(line), &m); err != nil {
+		t.Fatalf("parse log line: %v (%s)", err, line)
+	}
+	v, _ := m[key].(float64)
+	return v
 }

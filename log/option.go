@@ -3,6 +3,7 @@ package log
 import (
 	"io"
 	"os"
+	"time"
 
 	"github.com/rs/zerolog"
 )
@@ -19,6 +20,8 @@ type options struct {
 	outputs    []io.Writer
 	hooks      []zerolog.Hook
 	timeFormat string
+	durUnit    time.Duration
+	durFormat  string
 }
 
 func defaultOptions() *options {
@@ -26,6 +29,8 @@ func defaultOptions() *options {
 		level:      zerolog.InfoLevel,
 		outputs:    []io.Writer{os.Stdout},
 		timeFormat: "2006-01-02 15:04:05.000Z07:00",
+		durUnit:    time.Millisecond,
+		durFormat:  zerolog.DurationFormatInt,
 	}
 }
 
@@ -57,6 +62,24 @@ func WithWriter(w io.Writer) Option {
 func WithHook(hooks ...zerolog.Hook) Option {
 	return func(o *options) {
 		o.hooks = append(o.hooks, hooks...)
+	}
+}
+
+// WithDurationUnit 设置 Dur 字段的计量单位（默认毫秒）。
+func WithDurationUnit(unit time.Duration) Option {
+	return func(o *options) {
+		if unit > 0 {
+			o.durUnit = unit
+		}
+	}
+}
+
+// WithDurationFormat 设置 Dur 字段的数值形态：zerolog.DurationFormatInt（默认）或 DurationFormatFloat。
+func WithDurationFormat(format string) Option {
+	return func(o *options) {
+		if format != "" {
+			o.durFormat = format
+		}
 	}
 }
 
