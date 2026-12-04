@@ -1,8 +1,6 @@
 package log
 
 import (
-	"io"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,11 +11,11 @@ import (
 var std *zerolog.Logger
 
 func Init(opts ...Option) {
-	cfg := defaultConfig()
-	for _, o := range opts {
-		o(cfg)
+	o := defaultOptions()
+	for _, opt := range opts {
+		opt(o)
 	}
-	l := newZerolog(cfg)
+	l := newZerolog(o)
 	std = &l
 	zerolog.DefaultContextLogger = std
 }
@@ -31,38 +29,16 @@ func L() *zerolog.Logger {
 	return std
 }
 
-type config struct {
-	level      Level
-	outputs    []io.Writer
-	hooks      []zerolog.Hook
-	timeFormat string
-}
-
-func defaultConfig() *config {
-	return &config{
-		level:      zerolog.InfoLevel,
-		outputs:    []io.Writer{os.Stdout},
-		timeFormat: "2006-01-02 15:04:05.000Z07:00",
-	}
-}
-
-func newZerolog(cfg *config) zerolog.Logger {
-	zerolog.TimeFieldFormat = cfg.timeFormat
+func newZerolog(o *options) zerolog.Logger {
+	zerolog.TimeFieldFormat = o.timeFormat
 	zerolog.CallerMarshalFunc = callerShortFunc
 
-	l := zerolog.New(cfg.writer()).Level(cfg.level).With().Timestamp().Logger()
+	l := zerolog.New(o.writer()).Level(o.level).With().Timestamp().Logger()
 	// Hook 返回派生的 logger，必须在这里落成新的基准，否则挂不上。
-	if len(cfg.hooks) > 0 {
-		l = l.Hook(cfg.hooks...)
+	if len(o.hooks) > 0 {
+		l = l.Hook(o.hooks...)
 	}
 	return l
-}
-
-func (c *config) writer() io.Writer {
-	if len(c.outputs) == 1 {
-		return c.outputs[0]
-	}
-	return io.MultiWriter(c.outputs...)
 }
 
 func callerShortFunc(_ uintptr, file string, line int) string {
