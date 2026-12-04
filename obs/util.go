@@ -1,9 +1,9 @@
-package log
+package obs
 
 import "github.com/rs/zerolog"
 
 func truncate(s string, maxLen int) string {
-	if len(s) > maxLen {
+	if maxLen > 0 && len(s) > maxLen {
 		return s[:maxLen] + " ...[truncated]"
 	}
 	return s

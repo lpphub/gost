@@ -1,19 +1,19 @@
+// Package obs 已弃用：内容搬到顶层 obs 包（obs.Gin）。v1.0 删除。
 package obs
 
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/lpphub/gost/contrib/log"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
+	"github.com/lpphub/gost/obs"
 )
 
-// GinObs 返回 Gin 的中间件组合：先追踪中间件、再请求日志，顺序已编排好。
+// Deprecated: 用 obs.Gin（已含 otelgin + access log）。
 func GinObs(serviceName string, logOpts ...log.RequestLogOption) []gin.HandlerFunc {
-	return []gin.HandlerFunc{
-		otelgin.Middleware(serviceName),
-		log.GinRequestLog(logOpts...),
-	}
+	return obs.Gin(serviceName)
 }
 
+// Deprecated: 用 obs.Gin。
 func Gin(serviceName string) gin.HandlerFunc {
-	return otelgin.Middleware(serviceName)
+	h := obs.Gin(serviceName)
+	return h[0]
 }

@@ -7,9 +7,9 @@ import (
 	"github.com/gin-gonic/gin"
 	glog "github.com/lpphub/gost/log"
 	"github.com/rs/zerolog"
-	"go.opentelemetry.io/otel/trace"
 )
 
+// Deprecated: 用 obs.Gin（它把 otelgin、Bind 与 access log 一起穿好）。
 type requestLogConfig struct {
 	skipPaths  map[string]struct{}
 	fields     []func(c *gin.Context) map[string]any
@@ -63,6 +63,7 @@ func (w *bodyCaptureWriter) WriteString(s string) (int, error) {
 	return w.ResponseWriter.WriteString(s)
 }
 
+// Deprecated: 用 obs.Gin。
 func GinRequestLog(opts ...RequestLogOption) gin.HandlerFunc {
 	cfg := defaultConfig()
 	for _, opt := range opts {
@@ -78,11 +79,8 @@ func GinRequestLog(opts ...RequestLogOption) gin.HandlerFunc {
 
 		ctx := c.Request.Context()
 
-		span := trace.SpanFromContext(ctx)
-		if sc := span.SpanContext(); sc.IsValid() {
-			ctx = glog.WithTrace(ctx, sc.TraceID().String(), sc.SpanID().String())
-		}
-
+		// 只让 logger 携带 ctx，trace 字段交给 TraceHook 在产出时补，避免重复 key。
+		ctx = glog.Bind(ctx)
 		c.Request = c.Request.WithContext(ctx)
 
 		start := time.Now()
