@@ -46,16 +46,14 @@ func WithLevel(level Level) Option {
 	}
 }
 
-// WithWriter adds a log output sink. Pass it multiple times to write to
-// several sinks at once (they are combined with io.MultiWriter).
+// WithWriter 追加日志输出端；多次传入会同时写入。
 func WithWriter(w io.Writer) Option {
 	return func(o *options) {
 		o.outputs = append(o.outputs, w)
 	}
 }
 
-// WithHook 挂一个 zerolog.Hook。Hook 能拿到 Event 携带的 ctx（见 Context.Ctx），
-// 适合做「按当前 span 注入 trace 字段」这类逐行加工；不要用它写业务字段（它拿不到 gin.Context）。
+// WithHook 挂 zerolog.Hook 做逐行加工（拿不到 gin.Context，别用它写业务字段）。
 func WithHook(hooks ...zerolog.Hook) Option {
 	return func(o *options) {
 		o.hooks = append(o.hooks, hooks...)

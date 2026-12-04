@@ -67,9 +67,7 @@ func TestJWT(t *testing.T) {
 		assert.NotEmpty(t, newTokenPair.AccessToken)
 		assert.NotEmpty(t, newTokenPair.RefreshToken)
 
-		// 由于 JWT 的 iat (issued at) 是基于当前时间的，如果生成得太快可能相同
-		// 我们主要验证功能是否正常工作
-		// 解析新 token 确保它们有效
+		// iat 基于当前时间，生成太快可能相同，这里只验功能。
 		newAccessClaims, err := m.ParseToken(newTokenPair.AccessToken)
 		require.NoError(t, err)
 		assert.Equal(t, userID, newAccessClaims.UserID)

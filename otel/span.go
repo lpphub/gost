@@ -14,8 +14,7 @@ func Span(ctx context.Context, name string, opts ...trace.SpanStartOption) (cont
 	return otel.Tracer(instrumentationName).Start(ctx, name, opts...)
 }
 
-// SpanFrom 返回 ctx 上的当前 span（没有则返回 noop）。业务代码用它取 trace 信息，
-// 不必再直接 import go.opentelemetry.io/otel/trace。
+// SpanFrom 返回 ctx 上的当前 span（无则 noop），业务不必再 import otel/trace。
 func SpanFrom(ctx context.Context) trace.Span {
 	return trace.SpanFromContext(ctx)
 }

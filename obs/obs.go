@@ -1,5 +1,4 @@
-// Package obs 是「日志 + 追踪」的装配口：把 gost/log 与 gost/otel 一次装齐，
-// 并托管 gin / gorm / redis 的埋点，让业务侧只写 log.Ctx(ctx) 就能带出 trace。
+// Package obs 把 gost/log 与 gost/otel 一次装齐，并托管 gin / gorm / redis 的埋点。
 package obs
 
 import (
@@ -25,10 +24,7 @@ type Config struct {
 	NoTrace bool
 }
 
-// Init 装配日志与追踪：日志挂 TraceHook，trace 建进程级 provider。
-//
-// 边界（HTTP 中间件 / 定时任务入口）需要让 ctx 里的 logger 携带 ctx，
-// 调 Gin(...) 或 Start(...) 时已自动完成，业务代码无需关心。
+// Init 装配日志与追踪；边界绑定由 Gin / Start 完成，业务代码只管 log.Ctx(ctx)。
 func Init(cfg Config) error {
 	// 先装 trace：provider 起不来就整体失败，避免出现「日志已挂 hook、trace 却没有出口」的半初始化进程。
 	if err := otel.Init(cfg.Service); err != nil {

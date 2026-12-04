@@ -9,9 +9,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// Start 是「没有 HTTP 入口」的执行边界：定时任务、后台协程、消息消费都用它起头。
-// 它开一个 span，并让 ctx 里的 logger 携带 ctx —— 之后这个作用域里的 log.Ctx(ctx)
-// 每行都会带上当前 span 的 trace_id/span_id。
+// Start 是没有 HTTP 入口的执行边界：开 span 并挂 ctx，之后每行日志都带 trace 字段。
 func Start(ctx context.Context, name string, attrs ...attribute.KeyValue) (context.Context, trace.Span) {
 	ctx, span := otel.Span(ctx, name, trace.WithAttributes(attrs...))
 	return log.Bind(ctx), span

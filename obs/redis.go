@@ -71,7 +71,7 @@ func (l *RedisLogger) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.
 	}
 }
 
-// logResult 只在真的要打日志时才格式化命令（CmdString 会分配并拷贝），默认 warn 级别下绝大多数命令直接跳过。
+// logResult 只在要打日志时才格式化命令（CmdString 会分配），默认级别下大多直接跳过。
 func (l *RedisLogger) logResult(ctx context.Context, err error, elapsed time.Duration, msg string, buildCmd func() string) {
 	// redis.Nil 是未命中，不是错误。
 	level, text := classify(err != nil && !isRedisNil(err), elapsed, l.cfg.SlowThreshold, msg)

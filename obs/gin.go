@@ -47,9 +47,7 @@ type ginConfig struct {
 	maxBodyLen int
 }
 
-// Gin 返回 Gin 的埋点中间件：先 otelgin 开请求 span，再记一条 access log。
-// access log 里的 trace_id/span_id 由 TraceHook 从 ctx 补，这里只负责让 logger 携带 ctx。
-// 服务名沿用 Init 里给的那个，不必每个路由再写一遍。
+// Gin 是 gin 埋点：otelgin 开 span + access log；服务名沿用 Init，trace 字段由 hook 补。
 func Gin(opts ...GinOption) []gin.HandlerFunc {
 	cfg := &ginConfig{skipPaths: make(map[string]struct{})}
 	for _, opt := range opts {
