@@ -3,6 +3,7 @@ package otel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 
 	"go.opentelemetry.io/otel"
@@ -17,6 +18,7 @@ type providers struct {
 	once   sync.Once
 }
 
+// newProviders 是「按环境变量解析 + 构建」的 seam：Init 与测试共用。
 func newProviders(ctx context.Context, service string) (*providers, error) {
 	pl, err := resolve(settingsFrom(service), defaultRegistries)
 	if err != nil {
@@ -29,14 +31,14 @@ func (p *providers) shutdown(ctx context.Context) error {
 	if p == nil {
 		return nil
 	}
-	var err error
+	var errs []error
 	p.once.Do(func() {
-		err = errors.Join(err, p.tracer.Shutdown(ctx))
+		errs = append(errs, p.tracer.Shutdown(ctx))
 		if p.meter != nil {
-			err = errors.Join(err, p.meter.Shutdown(ctx))
+			errs = append(errs, p.meter.Shutdown(ctx))
 		}
 	})
-	return err
+	return errors.Join(errs...)
 }
 
 var installed *providers
@@ -64,7 +66,7 @@ func Init(service string) error {
 // MustInit 是 Init 的 panic 版本：配置错误属于启动期编码错误，早炸早发现。
 func MustInit(service string) {
 	if err := Init(service); err != nil {
-		panic("otel: init failed: " + err.Error())
+		panic(fmt.Errorf("otel: init failed: %w", err))
 	}
 }
 

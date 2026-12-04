@@ -38,18 +38,14 @@ func resolve(s settings, reg *registries) (*plan, error) {
 
 func resolveSignal[T any](value, protocol string, endpointSet bool, r *registry[T]) (factory[T], error) {
 	key := value
-	switch value {
-	case "none":
+	switch {
+	case value == "none":
 		return nil, nil
-	case "otlp":
-		if !endpointSet {
-			return nil, fmt.Errorf("otlp requires an OTLP endpoint")
-		}
-		key = protocol
-	case "":
-		if !endpointSet {
-			return nil, nil
-		}
+	case value == "" && !endpointSet:
+		return nil, nil
+	case value == "otlp" && !endpointSet:
+		return nil, fmt.Errorf("otlp requires an OTLP endpoint")
+	case value == "" || value == "otlp":
 		key = protocol
 	}
 
