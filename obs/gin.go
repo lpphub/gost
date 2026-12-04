@@ -90,7 +90,7 @@ func requestLog(cfg *ginConfig) gin.HandlerFunc {
 
 		ev = ev.
 			Int("status", status).
-			Int64("elapsed_ms", time.Since(start).Milliseconds()).
+			Int64("latency_ms", time.Since(start).Milliseconds()).
 			Str("method", c.Request.Method).
 			Str("path", c.Request.RequestURI)
 

@@ -41,7 +41,7 @@ func TestGinAccessLogCarriesTraceOnce(t *testing.T) {
 	if got := strings.Count(out, `"trace_id":`); got != 1 {
 		t.Errorf("trace_id appears %d times, want 1 (only the access log line): %s", got, out)
 	}
-	for _, want := range []string{`"path":"/ping"`, `"status":200`, `"elapsed_ms":`, "http access"} {
+	for _, want := range []string{`"path":"/ping"`, `"status":200`, `"latency_ms":`, "http access"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("access log missing %q: %s", want, out)
 		}
